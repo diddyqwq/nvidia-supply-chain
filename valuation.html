@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>新易盛 (300502) 估值模型</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(160deg, #f8fafb 0%, #f0f4f0 60%, #eef5ee 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .wrap { max-width: 860px; margin: 0 auto; padding: 28px 20px 60px; }
+
+        /* 顶部 */
+        .header {
+            text-align: center; padding: 20px 0 10px;
+        }
+        .header h1 {
+            font-size: 26px; font-weight: 700; color: #1a3c34;
+        }
+        .header .sub {
+            font-size: 13px; color: #999; margin-top: 4px;
+        }
+
+        /* ====== 预设情景按钮 ====== */
+        .scenarios {
+            display: flex; gap: 10px; justify-content: center; margin: 18px 0 24px;
+        }
+        .scenarios button {
+            padding: 8px 22px; border-radius: 20px; border: 1.5px solid #d0ddd6;
+            background: #fff; color: #555; font-size: 13px; cursor: pointer;
+            transition: all 0.2s; font-weight: 500;
+        }
+        .scenarios button:hover { border-color: #76b900; color: #4a7a00; }
+        .scenarios button.active {
+            background: #76b900; color: #fff; border-color: #76b900;
+            box-shadow: 0 2px 10px rgba(118,185,0,0.3);
+        }
+
+        /* ====== 滑块区 ====== */
+        .sliders {
+            background: rgba(255,255,255,0.75);
+            backdrop-filter: blur(10px);
+            border-radius: 16px; padding: 20px 28px;
+            box-shadow: 0 1px 12px rgba(0,0,0,0.04);
+            display: grid; grid-template-columns: 1fr 1fr; gap: 10px 28px;
+        }
+        @media (max-width: 640px) { .sliders { grid-template-columns: 1fr; } }
+
+        .slider-group { display: flex; flex-direction: column; gap: 3px; padding: 6px 0; }
+        .slider-group label {
+            font-size: 13px; font-weight: 600; color: #444;
+            display: flex; justify-content: space-between;
+        }
+        .slider-group label .val { font-weight: 400; color: #76b900; font-size: 12px; }
+        .slider-group input[type=range] {
+            width: 100%; accent-color: #76b900;
+        }
+
+        /* ====== 结果卡片 ====== */
+        .results {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 22px 0;
+        }
+        @media (max-width: 600px) { .results { grid-template-columns: 1fr; } }
+
+        .card {
+            background: rgba(255,255,255,0.8);
+            backdrop-filter: blur(10px);
+            border-radius: 14px; padding: 18px 20px;
+            box-shadow: 0 1px 12px rgba(0,0,0,0.04);
+            text-align: center;
+        }
+        .card .label { font-size: 12px; color: #999; margin-bottom: 4px; letter-spacing: 0.5px; }
+        .card .value { font-size: 28px; font-weight: 700; color: #1a3c34; }
+        .card .change {
+            font-size: 12px; margin-top: 3px;
+            padding: 2px 10px; border-radius: 10px; display: inline-block;
+        }
+        .card .change.up   { background: #e8f5e0; color: #4a8a20; }
+        .card .change.down { background: #fde8e8; color: #c0392b; }
+        .card .unit { font-size: 13px; font-weight: 400; color: #888; }
+
+        /* 估值矩阵 */
+        .valuation-matrix { margin-top: 16px; }
+
+        .valuation-matrix h3 {
+            font-size: 15px; color: #555; margin-bottom: 10px; font-weight: 600;
+        }
+
+        table {
+            width: 100%; border-collapse: collapse;
+            background: rgba(255,255,255,0.7);
+            backdrop-filter: blur(10px);
+            border-radius: 14px; overflow: hidden;
+            box-shadow: 0 1px 12px rgba(0,0,0,0.04);
+            font-size: 14px;
+        }
+        thead th {
+            background: #1a3c34; color: #fff; padding: 10px 14px;
+            font-weight: 500; font-size: 12px; letter-spacing: 0.5px;
+        }
+        thead th:first-child { text-align: left; }
+        tbody td {
+            padding: 9px 14px; text-align: center; border-bottom: 1px solid #eef2ee;
+        }
+        tbody td:first-child { text-align: left; font-weight: 600; color: #555; }
+        tbody tr:last-child td { border-bottom: none; }
+        tbody tr:hover { background: rgba(118,185,0,0.04); }
+
+        .highlight { color: #76b900; font-weight: 700; }
+
+        /* 出货量分解 */
+        .breakdown {
+            margin-top: 18px; font-size: 12px; color: #999; text-align: center;
+        }
+        .breakdown span { color: #666; font-weight: 500; }
+
+        /* 备注 */
+        .footnote {
+            margin-top: 24px; padding: 14px 18px;
+            background: rgba(255,255,255,0.5);
+            border-radius: 10px; font-size: 12px; color: #999; line-height: 1.7;
+        }
+
+        /* 链接 */
+        .nav-link {
+            text-align: center; margin-top: 18px;
+        }
+        .nav-link a {
+            font-size: 13px; color: #76b900; text-decoration: none;
+        }
+        .nav-link a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+<div class="wrap">
+    <div class="header">
+        <h1>新易盛 300502 · 估值模型</h1>
+        <div class="sub">基于 800G / 1.6T 光模块出货量预测 · 2026E</div>
+    </div>
+
+    <!-- 预设情景 -->
+    <div class="scenarios">
+        <button onclick="setScenario('conservative')" id="btn-cons">🔴 保守</button>
+        <button onclick="setScenario('neutral')"     id="btn-neut"  class="active">🟡 中性</button>
+        <button onclick="setScenario('optimistic')"   id="btn-opti">🟢 乐观</button>
+    </div>
+
+    <!-- 滑块参数 -->
+    <div class="sliders">
+        <div class="slider-group">
+            <label>1.6T 出货量 <span class="val" id="v-t16">400 万只</span></label>
+            <input type="range" id="sl-t16" min="100" max="800" value="400" step="10" oninput="recalc()">
+        </div>
+        <div class="slider-group">
+            <label>800G 出货量 <span class="val" id="v-g8">700 万只</span></label>
+            <input type="range" id="sl-g8" min="200" max="1500" value="700" step="10" oninput="recalc()">
+        </div>
+        <div class="slider-group">
+            <label>1.6T ASP（均价） <span class="val" id="v-asp16">10,500 元</span></label>
+            <input type="range" id="sl-asp16" min="6000" max="15000" value="10500" step="100" oninput="recalc()">
+        </div>
+        <div class="slider-group">
+            <label>800G ASP（均价） <span class="val" id="v-asp8">3,000 元</span></label>
+            <input type="range" id="sl-asp8" min="1500" max="5000" value="3000" step="50" oninput="recalc()">
+        </div>
+        <div class="slider-group">
+            <label>1.6T / 800G 等效系数 <span class="val" id="v-ratio">3.50</span></label>
+            <input type="range" id="sl-ratio" min="2.0" max="5.0" value="3.5" step="0.1" oninput="recalc()">
+        </div>
+        <div class="slider-group">
+            <label>净利率 <span class="val" id="v-margin">36.0%</span></label>
+            <input type="range" id="sl-margin" min="28" max="42" value="36" step="0.5" oninput="recalc()">
+        </div>
+    </div>
+
+    <!-- 四项核心结果 -->
+    <div class="results">
+        <div class="card">
+            <div class="label">📦 800G 等效总出货</div>
+            <div class="value" id="res-equiv">3,100<span class="unit"> 万只</span></div>
+            <div class="change up" id="res-equiv-chg">+439% vs 2025</div>
+        </div>
+        <div class="card">
+            <div class="label">💰 预测营收 (2026E)</div>
+            <div class="value" id="res-rev">525<span class="unit"> 亿</span></div>
+            <div class="change up" id="res-rev-chg">+111% vs 2025</div>
+        </div>
+        <div class="card">
+            <div class="label">📈 预测净利润</div>
+            <div class="value" id="res-profit">189<span class="unit"> 亿</span></div>
+            <div class="change up" id="res-profit-chg">+98% vs 2025</div>
+        </div>
+        <div class="card">
+            <div class="label">📊 每股收益 EPS</div>
+            <div class="value" id="res-eps">19.1<span class="unit"> 元</span></div>
+        </div>
+    </div>
+
+    <!-- 目标价矩阵 -->
+    <div class="valuation-matrix">
+        <h3>🎯 不同 PE 倍数下目标股价区间</h3>
+        <table>
+            <thead>
+                <tr><th>PE 倍数</th><th>15x</th><th>20x</th><th>25x</th><th>30x</th><th>35x</th><th>40x</th></tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>目标股价</td>
+                    <td id="pe15">-</td><td id="pe20">-</td><td id="pe25">-</td>
+                    <td id="pe30">-</td><td id="pe35">-</td><td id="pe40">-</td>
+                </tr>
+                <tr>
+                    <td>对应市值 (亿)</td>
+                    <td id="mcap15">-</td><td id="mcap20">-</td><td id="mcap25">-</td>
+                    <td id="mcap30">-</td><td id="mcap35">-</td><td id="mcap40">-</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 出货量分解 -->
+    <div class="breakdown">
+        等效出货 = <span id="bd-t16">400</span>万 1.6T × <span id="bd-ratio">3.50</span> + <span id="bd-g8">700</span>万 800G × 1.0 &nbsp;|&nbsp;
+        2025 基准 = 575 万等效 &nbsp;|&nbsp;
+        总股本: 9.92 亿股
+    </div>
+
+    <div class="footnote">
+        💡 2025年实际数据：营收248.42亿 | 净利95.32亿 | EPS 9.61元 | 净利率38.5%<br>
+        ⚠️ 光模块 ASP 年降约15-25%，净利率随竞争加剧可能收敛。以上数据为预测，不构成投资建议。<br>
+        📊 机构一致预期 2026E 净利：<strong>168-195亿</strong>（群益 185亿 / 国盛 219亿 / 国金 270亿）
+    </div>
+
+    <div class="nav-link">
+        <a href="index.html">← 返回英伟达产业链气泡图</a>
+    </div>
+</div>
+
+<script>
+// 常量
+const SHARES = 9.92; // 总股本 (亿股)
+const REV_BASE = 248.42; // 2025 营收
+const PROFIT_BASE = 95.32; // 2025 净利
+const LOWSPEED_REV = 15; // 低速产品营收 (亿)
+const BASE_EQUIV = 575; // 2025 等效出货 (400 + 50*3.5)
+
+// 预设情景
+const scenarios = {
+    conservative: { t16: 250, g8: 500, asp16: 9000,  asp8: 2600, ratio: 3.5, margin: 33 },
+    neutral:     { t16: 400, g8: 700, asp16: 10500, asp8: 3000, ratio: 3.5, margin: 36 },
+    optimistic:  { t16: 600, g8: 1000,asp16: 11500, asp8: 3300, ratio: 3.5, margin: 38 },
+};
+
+function setScenario(name) {
+    const s = scenarios[name];
+    document.getElementById('sl-t16').value    = s.t16;
+    document.getElementById('sl-g8').value     = s.g8;
+    document.getElementById('sl-asp16').value  = s.asp16;
+    document.getElementById('sl-asp8').value   = s.asp8;
+    document.getElementById('sl-ratio').value  = s.ratio;
+    document.getElementById('sl-margin').value = s.margin;
+    // 更新按钮 active
+    document.querySelectorAll('.scenarios button').forEach(b => b.classList.remove('active'));
+    document.getElementById('btn-' + (name === 'conservative' ? 'cons' : name === 'neutral' ? 'neut' : 'opti')).classList.add('active');
+    recalc();
+}
+
+function fmt(n, unit) {
+    if (unit === 'wan') return Math.round(n).toLocaleString('zh-CN') + ' 万只';
+    if (unit === 'yi')  return Math.round(n).toLocaleString('zh-CN') + ' 亿';
+    if (unit === 'yuan')return n.toFixed(1) + ' 元';
+    if (unit === 'pct') return n.toFixed(1) + '%';
+    if (unit === 'price') return n.toFixed(0) + ' 元';
+    return n.toFixed(1);
+}
+
+function recalc() {
+    // 读取参数
+    const t16    = +document.getElementById('sl-t16').value;
+    const g8     = +document.getElementById('sl-g8').value;
+    const asp16  = +document.getElementById('sl-asp16').value;
+    const asp8   = +document.getElementById('sl-asp8').value;
+    const ratio  = +document.getElementById('sl-ratio').value;
+    const margin = +document.getElementById('sl-margin').value;
+
+    // 计算
+    const rev16 = t16 * asp16 / 10000; // 亿
+    const rev8  = g8  * asp8  / 10000;
+    const revenue = rev16 + rev8 + LOWSPEED_REV;
+    const profit  = revenue * margin / 100;
+    const eps     = profit / SHARES;
+    const equiv   = t16 * ratio + g8; // 等效出货
+
+    const revGrowth   = ((revenue / REV_BASE) - 1) * 100;
+    const profitGrowth = ((profit / PROFIT_BASE) - 1) * 100;
+    const equivGrowth  = ((equiv / BASE_EQUIV) - 1) * 100;
+
+    // 更新滑块值标签
+    document.getElementById('v-t16').textContent    = t16.toLocaleString('zh-CN') + ' 万只';
+    document.getElementById('v-g8').textContent     = g8.toLocaleString('zh-CN') + ' 万只';
+    document.getElementById('v-asp16').textContent  = asp16.toLocaleString('zh-CN') + ' 元';
+    document.getElementById('v-asp8').textContent   = asp8.toLocaleString('zh-CN') + ' 元';
+    document.getElementById('v-ratio').textContent  = ratio.toFixed(2);
+    document.getElementById('v-margin').textContent = margin.toFixed(1) + '%';
+
+    // 结果卡片
+    document.getElementById('res-equiv').innerHTML  = equiv.toLocaleString('zh-CN', {maximumFractionDigits:0}) + '<span class="unit"> 万只</span>';
+    document.getElementById('res-rev').innerHTML    = Math.round(revenue).toLocaleString('zh-CN') + '<span class="unit"> 亿</span>';
+    document.getElementById('res-profit').innerHTML = Math.round(profit).toLocaleString('zh-CN') + '<span class="unit"> 亿</span>';
+    document.getElementById('res-eps').innerHTML    = eps.toFixed(1) + '<span class="unit"> 元</span>';
+
+    // 变化率
+    setChange('res-equiv-chg',  equivGrowth);
+    setChange('res-rev-chg',    revGrowth);
+    setChange('res-profit-chg', profitGrowth);
+
+    // 估值矩阵
+    [15,20,25,30,35,40].forEach(pe => {
+        const price = eps * pe;
+        const mcap  = profit * pe;
+        document.getElementById('pe'+pe).textContent   = price.toFixed(0) + ' 元';
+        document.getElementById('mcap'+pe).textContent  = Math.round(mcap).toLocaleString('zh-CN') + ' 亿';
+    });
+
+    // 底部分解
+    document.getElementById('bd-t16').textContent   = t16.toLocaleString('zh-CN');
+    document.getElementById('bd-g8').textContent    = g8.toLocaleString('zh-CN');
+    document.getElementById('bd-ratio').textContent = ratio.toFixed(2);
+}
+
+function setChange(elId, growth) {
+    const el = document.getElementById(elId);
+    const prefix = growth >= 0 ? '+' : '';
+    el.textContent = prefix + growth.toFixed(0) + '% vs 2025';
+    el.className = 'change ' + (growth >= 0 ? 'up' : 'down');
+}
+
+// 初始化
+recalc();
+</script>
+</body>
+</html>

@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NVIDIA 产业链全景图</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e8ecf1 30%, #f0f4f0 70%, #e8f0e8 100%);
+            background-attachment: fixed;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* 背景粒子 */
+        .particles {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.3;
+        }
+
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            background: #76b900;
+            animation: floatUp linear infinite;
+            opacity: 0;
+        }
+
+        @keyframes floatUp {
+            0%   { transform: translateY(100vh) scale(0); opacity: 0; }
+            10%  { opacity: 0.6; }
+            90%  { opacity: 0.1; }
+            100% { transform: translateY(-10vh) scale(1.5); opacity: 0; }
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        svg { width: 100%; height: 100%; }
+
+        /* 提示 */
+        .hint {
+            position: fixed;
+            bottom: 28px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            color: #999;
+            font-size: 13px;
+            letter-spacing: 0.5px;
+            pointer-events: none;
+            transition: opacity 0.8s;
+        }
+
+        /* 图例 */
+        .legend {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            z-index: 10;
+            background: rgba(255,255,255,0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-radius: 14px;
+            padding: 14px 18px;
+            box-shadow: 0 2px 16px rgba(0,0,0,0.06);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: 13px;
+            color: #555;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .legend-dot.upstream  { background: #5b9bd5; }
+        .legend-dot.center    { background: #76b900; }
+        .legend-dot.downstream{ background: #e8913a; }
+
+        /* 悬停卡片 —— 只展示基本信息 */
+        .tooltip {
+            position: fixed;
+            pointer-events: none;
+            background: rgba(255,255,255,0.95);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-radius: 10px;
+            padding: 10px 14px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            opacity: 0;
+            transition: opacity 0.15s;
+            z-index: 20;
+            font-size: 13px;
+            max-width: 200px;
+        }
+        .tooltip .name { font-weight: 600; color: #222; }
+        .tooltip .role { color: #888; font-size: 11px; line-height: 1.4; }
+        .tooltip .rel  { color: #76b900; font-size: 11px; margin-top: 3px; }
+
+        /* ====== 右侧抽屉 ====== */
+        .drawer-mask {
+            position: fixed; inset: 0; z-index: 30;
+            background: rgba(0,0,0,0.15);
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.25s;
+        }
+        .drawer-mask.open { opacity: 1; pointer-events: auto; }
+
+        .drawer {
+            position: fixed; top: 0; right: 0; z-index: 31;
+            width: 380px; max-width: 92vw; height: 100vh;
+            background: rgba(255,255,255,0.96);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: -4px 0 32px rgba(0,0,0,0.12);
+            transform: translateX(100%);
+            transition: transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
+            display: flex; flex-direction: column;
+            overflow: hidden;
+        }
+        .drawer.open { transform: translateX(0); }
+
+        .drawer-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 20px 22px 14px; border-bottom: 1px solid #eef2ee;
+            flex-shrink: 0;
+        }
+        .drawer-header h2 { font-size: 20px; color: #1a3c34; font-weight: 700; }
+        .drawer-header .sub { font-size: 12px; color: #999; }
+        .drawer-close {
+            width: 32px; height: 32px; border-radius: 50%;
+            border: none; background: #f0f4f0; color: #666;
+            font-size: 18px; cursor: pointer; display: flex;
+            align-items: center; justify-content: center;
+            transition: all 0.15s;
+        }
+        .drawer-close:hover { background: #e0e8e0; color: #333; }
+
+        .drawer-body {
+            flex: 1; overflow-y: auto; padding: 16px 22px 30px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .drawer-section { margin-bottom: 20px; }
+        .drawer-section h4 {
+            font-size: 12px; font-weight: 600; letter-spacing: 0.5px;
+            color: #999; margin-bottom: 8px; text-transform: uppercase;
+        }
+        .drawer-item {
+            padding: 8px 12px; border-radius: 8px; margin-bottom: 6px;
+            background: rgba(0,0,0,0.02);
+            font-size: 13px; line-height: 1.5;
+        }
+        .drawer-item .dn { font-weight: 600; color: #333; }
+        .drawer-item .dd { color: #999; font-size: 11px; margin-left: 6px; }
+        .drawer-item .dp { color: #76b900; font-size: 11px; margin-top: 2px; }
+
+        .drawer-empty { text-align: center; padding: 60px 20px; color: #ccc; }
+        .drawer-empty .icon { font-size: 48px; margin-bottom: 10px; }
+        .drawer-empty p { font-size: 13px; }
+    </style>
+</head>
+<body>
+
+<div class="particles" id="particles"></div>
+
+<div class="container" id="container"></div>
+
+<div class="hint" id="hint">🖱 拖拽气泡 · 滚轮缩放 · 悬停看简介 · 点击看详情</div>
+
+<div class="legend">
+    <div class="legend-item"><span class="legend-dot upstream"></span> 上游供应商</div>
+    <div class="legend-item"><span class="legend-dot center"></span> NVIDIA 英伟达</div>
+    <div class="legend-item"><span class="legend-dot downstream"></span> 下游客户</div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<!-- 右侧抽屉 -->
+<div class="drawer-mask" id="drawerMask"></div>
+<div class="drawer" id="drawer">
+    <div class="drawer-header">
+        <div>
+            <h2 id="drawerTitle">公司详情</h2>
+            <div class="sub" id="drawerSub"></div>
+        </div>
+        <button class="drawer-close" id="drawerClose">✕</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+</div>
+
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<script>
+(function() {
+    'use strict';
+
+    // ========== 背景粒子 ==========
+    const particlesEl = document.getElementById('particles');
+    for (let i = 0; i < 22; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        const size = 2 + Math.random() * 4;
+        p.style.width = size + 'px';
+        p.style.height = size + 'px';
+        p.style.left = Math.random() * 100 + '%';
+        p.style.animationDuration = (8 + Math.random() * 14) + 's';
+        p.style.animationDelay = Math.random() * 12 + 's';
+        p.style.background = Math.random() > 0.5 ? '#76b900' : '#5b9bd5';
+        particlesEl.appendChild(p);
+    }
+
+    // ========== 数据定义 ==========
+    const nodes = [
+        // ---- 中心 ----
+        { id: 'NVIDIA',       name: 'NVIDIA',       cn: '英伟达',    group: 'center',     tier: 0, desc: 'GPU + AI 计算平台', marketCap: 45000,
+            products: {
+                shipping: [
+                    { name: 'H100/H200',     note: 'Hopper 架构 · 2022-2024',    perf: 'FP8 1979 TFLOPS' },
+                    { name: 'B200/GB200',    note: 'Blackwell 架构 · 2024-2025', perf: 'FP4 20 PFLOPS' },
+                    { name: 'GB300 NVL72',   note: '机柜级方案 · 2025 量产',      perf: '72GPU 单机柜 ExaFLOP' },
+                    { name: 'L40S',          note: '推理卡 · Ada Lovelace',       perf: 'FP8 733 TFLOPS' },
+                    { name: 'Spectrum-X',    note: '以太网交换机平台',              perf: '51.2 Tb/s' },
+                ],
+                upcoming: [
+                    { name: 'B300',          note: 'Blackwell Ultra · 2025H2',    perf: 'FP4 翻倍, 288GB HBM3E' },
+                    { name: 'Vera CPU',      note: 'ARM 服务器 CPU · 2026',       perf: '接替 Grace, 定制核' },
+                    { name: 'Rubin GPU',     note: '下一代 GPU 架构 · 2026',       perf: 'HBM4, TSMC 3nm' },
+                    { name: 'Spectrum-4',    note: '下一代交换机 · 2025H2',        perf: '102.4 Tb/s' },
+                ],
+                research: [
+                    { name: 'Rubin Ultra',   note: '2027 年目标',                  perf: '8× Rubin 性能, Vera CPU' },
+                    { name: '3.2T/6.4T 光互联', note: '下一代网络互联',             perf: 'CPO 共封装光学' },
+                    { name: 'NVLINK 6 代',   note: '跨机柜互联',                    perf: 'TB 级带宽' },
+                ]
+            }
+        },
+
+        // ---- 上游：制造封测 ----
+        // ring 偏移 → 越小越近越核心，负=贴紧 正=推远；原则：不可替代性越高越近
+        { id: 'TSMC',         name: '台积电',       cn: 'TSMC',       group: 'upstream',   tier: 1, desc: '先进制程芯片代工 (4nm) — 唯一',    marketCap: 11000, ring: -40 },
+        { id: 'SKHynix',      name: 'SK 海力士',    cn: 'SK hynix',   group: 'upstream',   tier: 1, desc: 'HBM3E 高带宽内存 — 主供 (>80%)',    marketCap: 1800,  ring: -30 },
+        { id: 'Samsung',      name: '三星电子',     cn: 'Samsung',    group: 'upstream',   tier: 2, desc: 'HBM + 先进封装 — 备选/供应多元化',   marketCap: 3800,  ring: -40 },
+        { id: 'Micron',       name: '美光科技',     cn: 'Micron',     group: 'upstream',   tier: 2, desc: 'HBM3E 内存 — 三供，份额提升中',      marketCap: 1400,  ring: -20 },
+        { id: 'Amkor',        name: '安靠科技',     cn: 'Amkor',      group: 'upstream',   tier: 2, desc: 'CoWoS 先进封测 — 产能外溢承接',       marketCap: 350,   ring: -50 },
+        { id: 'ASE',          name: '日月光',       cn: 'ASE',        group: 'upstream',   tier: 3, desc: '后端传统封测 — 可替换性高',           marketCap: 280,   ring: -20 },
+
+        // ---- 上游：服务器/组装 ----
+        { id: 'Foxconn',      name: '鸿海/富士康',  cn: 'Foxconn',    group: 'upstream',   tier: 1, desc: 'GB300 服务器整机组装 — 主供',         marketCap: 1100,  ring: -10 },
+        { id: 'Quanta',       name: '广达电脑',     cn: 'Quanta',     group: 'upstream',   tier: 2, desc: 'AI 服务器 ODM — 二供，重要产能补充',   marketCap: 450,   ring: -25 },
+        { id: 'Wistron',      name: '纬创资通',     cn: 'Wistron',    group: 'upstream',   tier: 3, desc: 'AI 服务器 ODM — 三线，可替换',         marketCap: 300,   ring: 0 },
+
+        // ---- 上游：关键部件 ----
+        { id: 'Broadcom',     name: '博通',         cn: 'Broadcom',   group: 'upstream',   tier: 1, desc: '网络芯片 / PCIe Switch / DSP — 高粘性', marketCap: 9500,  ring: -20 },
+        { id: 'Marvell',      name: 'Marvell',      cn: 'Marvell',    group: 'upstream',   tier: 2, desc: '数据中心芯片 / PAM4 DSP — 二供',       marketCap: 1100,  ring: -15 },
+        { id: 'ZJXC',         name: '中际旭创',     cn: 'Zhongji',    group: 'upstream',   tier: 1, desc: '800G/1.6T 光模块 — 主供 (>50%)',       marketCap: 480,   ring: -18 },
+        { id: 'XYS',          name: '新易盛',       cn: 'Eoptolink',  group: 'upstream',   tier: 1, desc: '800G/1.6T 光模块 — 二供 (~15-20%)',    marketCap: 380,   ring: +10 },
+        { id: 'TFC',          name: '天孚通信',     cn: 'TFC',        group: 'upstream',   tier: 2, desc: '光引擎/光器件 — 间接供应(经光模块厂)',  marketCap: 220,   ring: +30 },
+        { id: 'Delta',        name: '台达电子',     cn: 'Delta',      group: 'upstream',   tier: 2, desc: '服务器电源 / 散热方案 — 可选替代多',   marketCap: 500,   ring: -10 },
+
+        // ---- 下游：云计算/CSP — 采购量越大/越依赖NVIDIA，越近 ----
+        { id: 'Microsoft',    name: '微软',         cn: 'Microsoft',  group: 'downstream', tier: 1, desc: 'Azure + OpenAI — NVIDIA 最大客户',     marketCap: 35000, ring: -25 },
+        { id: 'OpenAI',       name: 'OpenAI',       cn: 'OpenAI',     group: 'downstream', tier: 1, desc: 'GPT 训练 — 最大 GPU 集群之一',         marketCap: 2000,  ring: -20 },
+        { id: 'Meta',         name: 'Meta',         cn: 'Meta',       group: 'downstream', tier: 1, desc: 'Llama 开源大模型 — 十万卡集群',         marketCap: 17000, ring: -15 },
+        { id: 'Google',       name: '谷歌',         cn: 'Google',     group: 'downstream', tier: 1, desc: 'GCP + Gemini — 自研 TPU 降低依赖',       marketCap: 25000, ring: -5 },
+        { id: 'Amazon',       name: '亚马逊',       cn: 'Amazon',     group: 'downstream', tier: 1, desc: 'AWS — 有 Trainium，NVIDIA 依赖度最低',    marketCap: 22000, ring: +10 },
+        { id: 'xAI',          name: 'xAI',          cn: 'xAI',        group: 'downstream', tier: 2, desc: 'Grok 大模型 — 20 万卡集群，增速最快',    marketCap: 800,   ring: -30 },
+        { id: 'CoreWeave',    name: 'CoreWeave',    cn: 'CoreWeave',  group: 'downstream', tier: 2, desc: 'GPU 云租赁 — NVIDIA 战略投资',           marketCap: 300,   ring: -20 },
+        { id: 'SMCI',         name: '超微电脑',     cn: 'SMCI',       group: 'downstream', tier: 2, desc: 'AI 服务器品牌 — 液冷方案关键伙伴',      marketCap: 350,   ring: -15 },
+        { id: 'Anthropic',    name: 'Anthropic',    cn: 'Anthropic',  group: 'downstream', tier: 2, desc: 'Claude 训练 — 大量 H100/B200',            marketCap: 600,   ring: -10 },
+        { id: 'Dell',         name: '戴尔科技',     cn: 'Dell',       group: 'downstream', tier: 2, desc: '企业级 AI 服务器 — 渠道价值',             marketCap: 900,   ring: -5 },
+        { id: 'Oracle',       name: '甲骨文',       cn: 'Oracle',     group: 'downstream', tier: 2, desc: 'OCI 云基础设施 — 中等采购量',             marketCap: 4500,  ring: 0 },
+        { id: 'HPE',          name: '惠普企业',     cn: 'HPE',        group: 'downstream', tier: 3, desc: '企业级服务器 — 边缘角色',                 marketCap: 380,   ring: -10 },
+    ];
+
+    // 连线
+    const links = [
+        // 上游 → NVIDIA
+        { source: 'TSMC',      target: 'NVIDIA', type: 'supply' },
+        { source: 'SKHynix',   target: 'NVIDIA', type: 'supply' },
+        { source: 'Samsung',   target: 'NVIDIA', type: 'supply' },
+        { source: 'Micron',    target: 'NVIDIA', type: 'supply' },
+        { source: 'Amkor',     target: 'NVIDIA', type: 'supply' },
+        { source: 'ASE',       target: 'NVIDIA', type: 'supply' },
+        { source: 'Foxconn',   target: 'NVIDIA', type: 'supply' },
+        { source: 'Quanta',    target: 'NVIDIA', type: 'supply' },
+        { source: 'Wistron',   target: 'NVIDIA', type: 'supply' },
+        { source: 'Broadcom',  target: 'NVIDIA', type: 'supply' },
+        { source: 'Marvell',   target: 'NVIDIA', type: 'supply' },
+        { source: 'ZJXC',      target: 'NVIDIA', type: 'supply' },
+        { source: 'XYS',       target: 'NVIDIA', type: 'supply' },
+        { source: 'TFC',       target: 'NVIDIA', type: 'supply' },
+        { source: 'Delta',     target: 'NVIDIA', type: 'supply' },
+
+        // NVIDIA → 下游
+        { source: 'NVIDIA',    target: 'Microsoft', type: 'sell' },
+        { source: 'NVIDIA',    target: 'Google',    type: 'sell' },
+        { source: 'NVIDIA',    target: 'Amazon',    type: 'sell' },
+        { source: 'NVIDIA',    target: 'Meta',      type: 'sell' },
+        { source: 'NVIDIA',    target: 'Oracle',    type: 'sell' },
+        { source: 'NVIDIA',    target: 'CoreWeave', type: 'sell' },
+        { source: 'NVIDIA',    target: 'SMCI',      type: 'sell' },
+        { source: 'NVIDIA',    target: 'Dell',      type: 'sell' },
+        { source: 'NVIDIA',    target: 'HPE',       type: 'sell' },
+        { source: 'NVIDIA',    target: 'OpenAI',    type: 'sell' },
+        { source: 'NVIDIA',    target: 'xAI',       type: 'sell' },
+        { source: 'NVIDIA',    target: 'Anthropic', type: 'sell' },
+
+        // 上游之间关键关系
+        { source: 'TSMC',      target: 'Amkor',   type: 'partner' },
+        { source: 'SKHynix',   target: 'TSMC',    type: 'partner' },
+        { source: 'ZJXC',      target: 'Broadcom',type: 'partner' },
+        { source: 'Foxconn',   target: 'Quanta',  type: 'compete' },
+    ];
+
+    // ========== 计算半径 & 颜色 ==========
+    const colorMap = {
+        upstream:   '#5b9bd5',
+        center:     '#76b900',
+        downstream: '#e8913a',
+    };
+
+    const rScale = d3.scaleSqrt()
+        .domain([200, 45000])
+        .range([22, 72]);
+
+    nodes.forEach(n => {
+        n.r = rScale(n.marketCap);
+        n.color = colorMap[n.group];
+    });
+
+    // 建立 id→node 索引
+    const nodeMap = new Map(nodes.map(n => [n.id, n]));
+
+    // ========== SVG 容器 ==========
+    const container = document.getElementById('container');
+    const width  = container.clientWidth;
+    const height = container.clientHeight;
+
+    const svg = d3.select('#container')
+        .append('svg')
+        .attr('viewBox', [0, 0, width, height])
+        .attr('width', width)
+        .attr('height', height);
+
+    const gRoot = svg.append('g'); // 用于 zoom
+
+    // 渐变定义
+    const defs = svg.append('defs');
+
+    // NVIDIA 渐变
+    const gradNv = defs.append('radialGradient').attr('id', 'grad-nv');
+    gradNv.append('stop').attr('offset', '0%').attr('stop-color', '#a4d936');
+    gradNv.append('stop').attr('offset', '100%').attr('stop-color', '#5a8f00');
+
+    // 上游渐变
+    const gradUp = defs.append('radialGradient').attr('id', 'grad-up');
+    gradUp.append('stop').attr('offset', '0%').attr('stop-color', '#8ec5f2');
+    gradUp.append('stop').attr('offset', '100%').attr('stop-color', '#3b7fc4');
+
+    // 下游渐变
+    const gradDown = defs.append('radialGradient').attr('id', 'grad-down');
+    gradDown.append('stop').attr('offset', '0%').attr('stop-color', '#f5b87a');
+    gradDown.append('stop').attr('offset', '100%').attr('stop-color', '#d4752b');
+
+    function nodeGrad(d) {
+        if (d.group === 'center') return 'url(#grad-nv)';
+        if (d.group === 'upstream') return 'url(#grad-up)';
+        return 'url(#grad-down)';
+    }
+
+    // ========== 连线 ==========
+    const linkGroup = gRoot.append('g').attr('class', 'links');
+
+    const linkElements = linkGroup.selectAll('line')
+        .data(links)
+        .join('line')
+        .attr('stroke', d => d.type === 'partner' ? '#ccc' : '#d0d7de')
+        .attr('stroke-width', d => d.type === 'partner' ? 0.8 : 1.4)
+        .attr('stroke-dasharray', d => d.type === 'partner' ? '4,3' : (d.type === 'supply' ? 'none' : 'none'))
+        .attr('stroke-opacity', d => d.type === 'partner' ? 0.5 : 0.55);
+
+    // 连线方向标记 (NVIDIA→下游)
+    defs.append('marker')
+        .attr('id', 'arrow-sell')
+        .attr('viewBox', '0 -4 8 8')
+        .attr('refX', 14).attr('refY', 0)
+        .attr('markerWidth', 6).attr('markerHeight', 6)
+        .attr('orient', 'auto')
+        .append('path')
+        .attr('d', 'M0,-4 L8,0 L0,4')
+        .attr('fill', '#e8913a').attr('opacity', 0.5);
+
+    // ========== 节点组 ==========
+    const nodeGroup = gRoot.append('g').attr('class', 'nodes');
+
+    const nodeElements = nodeGroup.selectAll('g.node')
+        .data(nodes)
+        .join('g')
+        .attr('class', 'node')
+        .call(d3.drag()
+            .on('start', dragStart)
+            .on('drag', dragging)
+            .on('end', dragEnd)
+        )
+        .on('mouseenter', mouseEnter)
+        .on('mouseleave', mouseLeave)
+        .on('mousemove', mouseMove);
+
+    // 气泡（带阴影）
+    // 阴影滤镜
+    const filterShadow = defs.append('filter').attr('id', 'shadow')
+        .attr('x', '-30%').attr('y', '-30%').attr('width', '160%').attr('height', '160%');
+    filterShadow.append('feDropShadow')
+        .attr('dx', 0).attr('dy', 2).attr('stdDeviation', 4)
+        .attr('flood-color', '#000000').attr('flood-opacity', 0.12);
+    filterShadow.append('feDropShadow')
+        .attr('dx', 0).attr('dy', 0).attr('stdDeviation', 1)
+        .attr('flood-color', '#000000').attr('flood-opacity', 0.06);
+
+    nodeElements.append('circle')
+        .attr('r', d => d.r)
+        .attr('fill', d => nodeGrad(d))
+        .attr('stroke', d => d3.rgb(d.color).darker(0.15))
+        .attr('stroke-width', d => d.group === 'center' ? 3 : 1.5)
+        .attr('filter', 'url(#shadow)')
+        .style('cursor', 'grab');
+
+    // NVIDIA 加一圈光晕
+    nodeElements.filter(d => d.group === 'center')
+        .append('circle')
+        .attr('r', d => d.r + 8)
+        .attr('fill', 'none')
+        .attr('stroke', '#76b900')
+        .attr('stroke-width', 2)
+        .attr('stroke-opacity', 0.25)
+        .attr('class', 'halo');
+
+    // 文字标签
+    nodeElements.append('text')
+        .text(d => d.name)
+        .attr('text-anchor', 'middle')
+        .attr('dy', d => d.r > 40 ? '0.35em' : '-0.6em')
+        .attr('fill', d => d.r > 40 ? '#fff' : '#444')
+        .attr('font-size', d => Math.max(10, d.r * 0.32))
+        .attr('font-weight', d => d.group === 'center' ? 700 : (d.tier === 1 ? 600 : 400))
+        .attr('pointer-events', 'none')
+        .style('font-family', 'inherit');
+
+    // Tier >= 2 的小节点文字放外面
+    nodeElements.filter(d => d.r <= 32 && d.group !== 'center')
+        .select('text')
+        .attr('dy', d => -d.r - 5)
+        .attr('fill', '#555')
+        .attr('font-size', d => Math.max(9, d.r * 0.28));
+
+    // ========== 力模拟 ==========
+    let centerX = width / 2;
+    let centerY = height / 2;
+
+    // 每层环的半径（tier → 目标距离，ring 偏移可微调单节点重要度）
+    const tierRing = {
+        upstream:   { 1: 220, 2: 350, 3: 480 },
+        downstream: { 1: 240, 2: 370, 3: 500 },
+    };
+
+    // 径向力：tier 决定基础环距，ring 字段做 ± 微调（负数=更近，正数=更远）
+    function radialTierForce() {
+        let nodes;
+        function force(alpha) {
+            for (const n of nodes) {
+                if (n.id === 'NVIDIA') continue;
+                const dx = n.x - centerX;
+                const dy = n.y - centerY;
+                const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+                const ring = tierRing[n.group] || tierRing['upstream'];
+                const base = ring[n.tier] || 400;
+                // ring 偏移用于体现同 tier 内的重要度差异，无偏移则用默认
+                const offset = typeof n.ring === 'number' ? n.ring : 0;
+                const k = 0.06 * alpha;
+                n.vx += (dx / dist) * (base + offset - dist) * k;
+                n.vy += (dy / dist) * (base + offset - dist) * k;
+            }
+        }
+        force.initialize = function(ns) { nodes = ns; };
+        return force;
+    }
+
+    // 角向力：同环节点互相推开角度，避免重叠
+    function angularSpread() {
+        let nodes;
+        function force(alpha) {
+            for (let i = 0; i < nodes.length; i++) {
+                for (let j = i + 1; j < nodes.length; j++) {
+                    const a = nodes[i], b = nodes[j];
+                    if (a.id === 'NVIDIA' || b.id === 'NVIDIA') continue;
+                    if (a.group !== b.group) continue; // 只同组展开
+                    const dx = b.x - a.x, dy = b.y - a.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+                    const pad = a.r + b.r + 20;
+                    if (dist < pad) {
+                        const k = 0.1 * alpha;
+                        a.vx -= (dx / dist) * (pad - dist) * k;
+                        a.vy -= (dy / dist) * (pad - dist) * k;
+                        b.vx += (dx / dist) * (pad - dist) * k;
+                        b.vy += (dy / dist) * (pad - dist) * k;
+                    }
+                }
+            }
+        }
+        force.initialize = function(ns) { nodes = ns; };
+        return force;
+    }
+
+    const simulation = d3.forceSimulation(nodes)
+        // 连线力：tier 越小（越重要），连线越短越紧
+        .force('link', d3.forceLink(links).id(d => d.id).distance(d => {
+            const s = nodeMap.get(d.source.id || d.source);
+            const t = nodeMap.get(d.target.id || d.target);
+            // 非 NVIDIA 端点的 tier 决定距离
+            const other = (s && s.id === 'NVIDIA') ? t : s;
+            const tier = other ? other.tier : 2;
+            // tier 1→90px, tier2→140px, tier3→200px
+            const base = 60 + tier * 45;
+            const sr = s ? s.r : 30;
+            const tr = t ? t.r : 30;
+            return Math.max(base, sr + tr + 20);
+        }).strength(0.35))
+        // 全局斥力：增大让整体更舒展
+        .force('charge', d3.forceManyBody().strength(d => {
+            if (d.id === 'NVIDIA') return -600;
+            // 大气泡排斥更强，保证空间
+            return -180 - d.r * 3.5;
+        }))
+        .force('center', d3.forceCenter(centerX, centerY).strength(0.03))
+        .force('collision', d3.forceCollide().radius(d => d.r + 12).strength(0.9))
+        // 上下分区（弱力，仅维持大体方向，不主导布局）
+        .force('x-dir', d3.forceX(d => {
+            if (d.id === 'NVIDIA') return centerX;
+            return d.group === 'upstream' ? centerX - 60 : centerX + 60;
+        }).strength(d => d.id === 'NVIDIA' ? 1 : 0.04))
+        .force('y-dir', d3.forceY(d => {
+            if (d.id === 'NVIDIA') return centerY;
+            return d.group === 'upstream' ? centerY - 80 : centerY + 80;
+        }).strength(d => d.id === 'NVIDIA' ? 1 : 0.03))
+        // 环形层级力（核心）
+        .force('radial', radialTierForce())
+        // 同组角向展开
+        .force('spread', angularSpread())
+        .alphaDecay(0.012)
+        .on('tick', ticked);
+
+    // 固定 NVIDIA 在中心
+    nodes.find(n => n.id === 'NVIDIA').fx = centerX;
+    nodes.find(n => n.id === 'NVIDIA').fy = centerY;
+
+    function ticked() {
+        linkElements
+            .attr('x1', d => d.source.x)
+            .attr('y1', d => d.source.y)
+            .attr('x2', d => d.target.x)
+            .attr('y2', d => d.target.y);
+
+        nodeElements.attr('transform', d => `translate(${d.x},${d.y})`);
+    }
+
+    // ========== 拖拽（锁定径向距离，仅允许换角度） ==========
+    function dragStart(event, d) {
+        if (!event.active) simulation.alphaTarget(0.15).restart();
+        // 记录该节点当前到 NVIDIA 中心的距离
+        if (d.id !== 'NVIDIA') {
+            const dx = d.x - centerX;
+            const dy = d.y - centerY;
+            d._dragDist = Math.sqrt(dx * dx + dy * dy);
+        }
+        d.fx = d.x;
+        d.fy = d.y;
+        d3.select(this).select('circle').style('cursor', 'grabbing');
+    }
+
+    function dragging(event, d) {
+        if (d.id === 'NVIDIA') {
+            // NVIDIA 始终锁定中心
+            d.fx = centerX;
+            d.fy = centerY;
+        } else {
+            // 投影到固定半径环上：保持距离，只跟鼠标角度
+            const dx = event.x - centerX;
+            const dy = event.y - centerY;
+            const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+            const r = d._dragDist || 220;
+            d.fx = centerX + (dx / dist) * r;
+            d.fy = centerY + (dy / dist) * r;
+        }
+    }
+
+    function dragEnd(event, d) {
+        if (!event.active) simulation.alphaTarget(0.01);
+        if (d.id === 'NVIDIA') {
+            d.fx = centerX;
+            d.fy = centerY;
+        } else {
+            d.fx = null;
+            d.fy = null;
+            delete d._dragDist;
+        }
+        d3.select(this).select('circle').style('cursor', 'grab');
+    }
+
+    // ========== 滚轮缩放 ==========
+    svg.call(d3.zoom()
+        .extent([[0, 0], [width, height]])
+        .scaleExtent([0.4, 3])
+        .on('zoom', event => {
+            gRoot.attr('transform', event.transform);
+        })
+    );
+
+    // ========== Tooltip（hover 仅基本信息） ==========
+    const tooltip = document.getElementById('tooltip');
+
+    function mouseEnter(event, d) {
+        const relMap = {
+            upstream:   '🔧 供应 → NVIDIA',
+            center:     '🧠 GPU 计算平台',
+            downstream: '💻 采购 ← NVIDIA',
+        };
+
+        const html = `<div class="name">${d.name}</div>`
+            + `<div class="role">${d.desc}</div>`
+            + `<div class="rel">${relMap[d.group]}</div>`;
+
+        tooltip.innerHTML = html;
+        tooltip.style.opacity = 1;
+
+        d3.select(this).select('circle')
+            .transition().duration(180)
+            .attr('r', d.r * 1.15);
+    }
+
+    function mouseMove(event, d) {
+        const tw = 200;
+        let left = event.pageX + 12;
+        let top  = event.pageY - 30;
+        if (left + tw > window.innerWidth - 20) left = event.pageX - tw - 12;
+        if (top < 10) top = 10;
+        tooltip.style.left = left + 'px';
+        tooltip.style.top  = top + 'px';
+    }
+
+    function mouseLeave(event, d) {
+        tooltip.style.opacity = 0;
+        d3.select(this).select('circle')
+            .transition().duration(180)
+            .attr('r', d.r);
+    }
+
+    // ========== 点击 → 右侧抽屉 ==========
+    const drawer     = document.getElementById('drawer');
+    const drawerMask = document.getElementById('drawerMask');
+    const drawerTitle= document.getElementById('drawerTitle');
+    const drawerSub  = document.getElementById('drawerSub');
+    const drawerBody = document.getElementById('drawerBody');
+    const drawerClose= document.getElementById('drawerClose');
+
+    let activeNode = null;
+
+    function openDrawer(d) {
+        activeNode = d;
+        drawerTitle.textContent = d.name;
+        drawerSub.textContent = `${d.cn} · ${d.desc}`;
+
+        if (d.id === 'NVIDIA' && d.products) {
+            drawerBody.innerHTML = renderProductSections(d.products);
+        } else {
+            // 非 NVIDIA 节点：显示简要公司卡片
+            drawerBody.innerHTML = renderCompanyCard(d);
+        }
+
+        drawer.classList.add('open');
+        drawerMask.classList.add('open');
+    }
+
+    function closeDrawer() {
+        drawer.classList.remove('open');
+        drawerMask.classList.remove('open');
+        activeNode = null;
+    }
+
+    drawerClose.addEventListener('click', closeDrawer);
+    drawerMask.addEventListener('click', closeDrawer);
+
+    // ESC 关闭
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && drawer.classList.contains('open')) closeDrawer();
+    });
+
+    function renderProductSections(prods) {
+        const sec = (label, icon, items, dotClass) => {
+            if (!items || !items.length) return '';
+            let h = `<div class="drawer-section"><h4>${icon} ${label}</h4>`;
+            items.forEach(p => {
+                h += `<div class="drawer-item">`
+                    + `<div><span class="dn">${p.name}</span><span class="dd">${p.note}</span></div>`
+                    + `<div class="dp">→ ${p.perf}</div>`
+                    + `</div>`;
+            });
+            h += `</div>`;
+            return h;
+        };
+
+        return sec('在售 / 量产', '🟢', prods.shipping, 'shipping')
+             + sec('即将发布 / 爬坡', '🟠', prods.upcoming, 'upcoming')
+             + sec('研发中 / 路线图', '⚪', prods.research, 'research');
+    }
+
+    function renderCompanyCard(d) {
+        const relMap = {
+            upstream:   '向 NVIDIA 供应产品或服务',
+            center:     '全球 AI 计算平台领导者',
+            downstream: '采购 NVIDIA GPU 用于算力建设',
+        };
+        return `<div class="drawer-section">`
+            + `<div class="drawer-item">`
+            + `<div class="dn">${d.name} (${d.cn})</div>`
+            + `<div class="dd">${d.desc}</div>`
+            + `<div class="dp" style="margin-top:6px;">${relMap[d.group] || ''}</div>`
+            + `</div></div>`;
+    }
+
+    // 在节点上绑定 click
+    nodeElements.on('click', (event, d) => {
+        event.stopPropagation();
+        if (activeNode === d) { closeDrawer(); return; }
+        openDrawer(d);
+        // 闪烁一下光晕
+        d3.select(event.currentTarget).select('circle')
+            .transition().duration(100)
+            .attr('stroke', '#76b900').attr('stroke-width', 4)
+            .transition().duration(300)
+            .attr('stroke', d3.rgb(d.color).darker(0.15))
+            .attr('stroke-width', d.group === 'center' ? 3 : 1.5);
+    });
+
+    // 点击空白区域关闭
+    svg.on('click', () => { if (drawer.classList.contains('open')) closeDrawer(); });
+
+    // ========== 窗口缩放 ==========
+    window.addEventListener('resize', () => {
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        // 更新模块级中心变量（radial/angular force 闭包引用）
+        centerX = w / 2;
+        centerY = h / 2;
+        svg.attr('viewBox', [0, 0, w, h])
+           .attr('width', w).attr('height', h);
+        // NVIDIA 回到新中心
+        const nv = nodes.find(n => n.id === 'NVIDIA');
+        nv.fx = centerX;
+        nv.fy = centerY;
+        simulation.force('center', d3.forceCenter(centerX, centerY).strength(0.03));
+        simulation.force('x-dir', d3.forceX(d => {
+            if (d.id === 'NVIDIA') return centerX;
+            return d.group === 'upstream' ? centerX - 60 : centerX + 60;
+        }).strength(d => d.id === 'NVIDIA' ? 1 : 0.04));
+        simulation.force('y-dir', d3.forceY(d => {
+            if (d.id === 'NVIDIA') return centerY;
+            return d.group === 'upstream' ? centerY - 80 : centerY + 80;
+        }).strength(d => d.id === 'NVIDIA' ? 1 : 0.03));
+        simulation.alpha(0.3).restart();
+    });
+
+    console.log('🚀 英伟达产业链气泡图已就绪 | 节点数:', nodes.length, '| 连接数:', links.length);
+})();
+</script>
+</body>
+</html>
